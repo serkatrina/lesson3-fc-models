@@ -127,6 +127,58 @@ def _take_subset(X, y, size, seed):
     return X[index], y[index]
 
 
+def load_dataset(name: str, train_size: int | None = None, test_size: int | None = None, data_dir: Path = DATA_DIR) -> dict:
+    from datasets import load_dataset as hf_load
+
+    name = name.lower()
+    if name == "mnist":
+        ds = hf_load("ylecun/mnist")
+        tr = ds["train"] if train_size is None else ds["train"].select(range(min(train_size, len(ds["train"]))))
+        te = ds["test"] if test_size is None else ds["test"].select(range(min(test_size, len(ds["test"]))))
+        X_train = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in tr["image"]])).view(-1, 784) / 255.0
+        y_train = torch.tensor(tr["label"], dtype=torch.long)
+        X_test = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in te["image"]])).view(-1, 784) / 255.0
+        y_test = torch.tensor(te["label"], dtype=torch.long)
+        return {"X_train": X_train, "y_train": y_train, "X_test": X_test, "y_test": y_test, "input_size": 784, "num_classes": 10}
+
+    if name == "cifar10":
+        ds = hf_load("uoft-cs/cifar10")
+        tr = ds["train"] if train_size is None else ds["train"].select(range(min(train_size, len(ds["train"]))))
+        te = ds["test"] if test_size is None else ds["test"].select(range(min(test_size, len(ds["test"]))))
+        X_train = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in tr["img"]])).permute(0, 3, 1, 2).reshape(-1, 3072) / 255.0
+        y_train = torch.tensor(tr["label"], dtype=torch.long)
+        X_test = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in te["img"]])).permute(0, 3, 1, 2).reshape(-1, 3072) / 255.0
+        y_test = torch.tensor(te["label"], dtype=torch.long)
+        return {"X_train": X_train, "y_train": y_train, "X_test": X_test, "y_test": y_test, "input_size": 3072, "num_classes": 10}
+
+    raise ValueError(f"Неизвестный датасет: {name}")
+
+
+def make_synthetic_data(n_train=600, n_test=200, input_size=20, num_classes=3, seed=0, noise=1.0):
+    """Небольшой искусственный датасет (облака точек) для быстрых проверок без скачивания."""
+    generator = torch.Generator().manual_seed(seed)
+    centers = 2.0 * torch.randn(num_classes, input_size, generator=generator)
+
+    def sample(n):
+        y = torch.randint(0, num_classes, (n,), generator=generator)
+        X = centers[y] + noise * torch.randn(n, input_size, generator=generator)
+        return X, y
+
+    X_train, y_train = sample(n_train)
+    X_test, y_test = sample(n_test)
+    return {"name": "synthetic", "X_train": X_train, "y_train": y_train, "X_test": X_test,
+            "y_test": y_test, "input_size": input_size, "num_classes": num_classes}
+
+
+def _take_subset(X, y, size, seed):
+    """Случайная подвыборка из size объектов (если size не задан или больше размера, берётся всё)."""
+    if size is None or size >= len(X):
+        return X, y
+    generator = torch.Generator().manual_seed(seed)
+    index = torch.randperm(len(X), generator=generator)[:size]
+    return X[index], y[index]
+
+
 def load_dataset(name, train_size=None, test_size=None, seed=0, data_dir=DATA_DIR):
     """Загружает MNIST или CIFAR-10 целиком в память в виде тензоров.
 
@@ -348,3 +400,28 @@ def write_text(path, text):
 def format_percent(value, digits=2):
     """0.9731 -> '97.31%'."""
     return f"{100 * value:.{digits}f}%"
+def load_dataset(name: str, train_size: int | None = None, test_size: int | None = None, data_dir: Path = DATA_DIR) -> dict:
+    from datasets import load_dataset as hf_load
+
+    name = name.lower()
+    if name == "mnist":
+        ds = hf_load("ylecun/mnist")
+        tr = ds["train"] if train_size is None else ds["train"].select(range(min(train_size, len(ds["train"]))))
+        te = ds["test"] if test_size is None else ds["test"].select(range(min(test_size, len(ds["test"]))))
+        X_train = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in tr["image"]])).view(-1, 784) / 255.0
+        y_train = torch.tensor(tr["label"], dtype=torch.long)
+        X_test = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in te["image"]])).view(-1, 784) / 255.0
+        y_test = torch.tensor(te["label"], dtype=torch.long)
+        return {"X_train": X_train, "y_train": y_train, "X_test": X_test, "y_test": y_test, "input_size": 784, "num_classes": 10}
+
+    if name == "cifar10":
+        ds = hf_load("uoft-cs/cifar10")
+        tr = ds["train"] if train_size is None else ds["train"].select(range(min(train_size, len(ds["train"]))))
+        te = ds["test"] if test_size is None else ds["test"].select(range(min(test_size, len(ds["test"]))))
+        X_train = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in tr["img"]])).permute(0, 3, 1, 2).reshape(-1, 3072) / 255.0
+        y_train = torch.tensor(tr["label"], dtype=torch.long)
+        X_test = torch.tensor(np.stack([np.array(x, dtype=np.float32) for x in te["img"]])).permute(0, 3, 1, 2).reshape(-1, 3072) / 255.0
+        y_test = torch.tensor(te["label"], dtype=torch.long)
+        return {"X_train": X_train, "y_train": y_train, "X_test": X_test, "y_test": y_test, "input_size": 3072, "num_classes": 10}
+
+    raise ValueError(f"Неизвестный датасет: {name}")
